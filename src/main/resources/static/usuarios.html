@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Usuarios - Sistema RRHH</title>
+
+    <!-- Estilos -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="estilos/estilousuarios.css">
+</head>
+
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="avatar">
+                <img src="img/LogoSistemaRRHH.jpeg" width="100" height="90" style="border-radius: 10px">
+            </div>
+            <h5 id="nombre-usuario">Cargando...</h5>
+            <span id="rol-usuario" class="boton-rol">---</span>
+        </div>
+
+        <ul class="nav-menu">
+            <li class="nav-item">
+                <a href="/menu-admin" class="nav-link-menu">
+                    <i class="bi bi-house-gear-fill"></i>
+                    <span>Menú Principal</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="/usuarios" class="nav-link-menu active">
+                    <i class="fas fa-users-cog"></i>
+                    <span>Usuarios</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="logout-btn">
+            <a href="/logout" class="nav-link-menu">
+                <i class="fas fa-sign-out-alt"></i>
+                <span>Cerrar Sesión</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="topbar">
+            <div class="breadcrumb-custom">
+                <i class="fas fa-users-cog"></i>
+                <span>Sistema Web / Gestión de RRHH / Usuarios</span>
+            </div>
+        </div>
+
+        <div class="content-area" id="app">
+            <div class="page-title">
+                <h1>Gestión de Usuarios</h1>
+            </div>
+
+            <div class="action-bar">
+                <div class="search-box">
+                    <input 
+                        type="text" 
+                        v-model="busqueda" 
+                        placeholder="Buscar por nombre de usuario..."
+                        @keyup.enter="buscar"
+                    >
+                    <button @click="buscar">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+                <button class="btn-action btn-nuevo" @click="nuevo">
+                    <i class="fas fa-plus"></i> Nuevo Usuario
+                </button>
+            </div>
+
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th><i class="fas fa-check-circle"></i></th>
+                            <th>ID</th>
+                            <th>Nombre de Usuario</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Fecha Creación</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in entidades" :key="item.idUsuario">
+                            <td><input type="checkbox"></td>
+                            <td>{{ item.idUsuario }}</td>
+                            <td><strong>{{ item.nombreUsuario }}</strong></td>
+                            <td>
+                                <span class="badge" :class="item.rol === 'Administrador' ? 'bg-danger' : 'bg-primary'">
+                                    {{ item.rol }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge-estado" :class="item.estado === 'Activo' ? 'badge-activo' : 'badge-inactivo'">
+                                    {{ item.estado }}
+                                </span>
+                            </td>
+                            <td>{{ formatearFecha(item.fechaCreacion) }}</td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button class="btn-icon btn-editar" @click="editar(item.idUsuario)" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn-icon btn-eliminar" @click="eliminar(item.idUsuario)" title="Eliminar">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="entidades.length === 0">
+                            <td colspan="7" class="text-center text-muted">
+                                <i class="fas fa-inbox fa-3x mb-3 mt-3"></i>
+                                <p>No hay usuarios registrados</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Modal Nuevo/Editar Usuario -->
+            <div class="modal fade" id="mdlEntidad" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header modal-header-custom">
+                            <h5 class="modal-title">
+                                <i class="fas" :class="!entidad.idUsuario ? 'fa-user-plus' : 'fa-user-edit'"></i>
+                                {{ !entidad.idUsuario ? 'Nuevo Usuario' : 'Editar Usuario' }}
+
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label"><i class="fas fa-user"></i> Nombre de Usuario</label>
+                                <input type="text" class="form-control" v-model="entidad.nombreUsuario" placeholder="Ingrese nombre de usuario">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label"><i class="fas fa-lock"></i> Contraseña</label>
+                                <input type="password" class="form-control" v-model="entidad.clave" placeholder="Ingrese contraseña">
+                                <small class="text-muted" v-if="entidad.idUsuario">Dejar en blanco para mantener la contraseña actual</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label"><i class="fas fa-user-tag"></i> Rol</label>
+                                <select class="form-select" v-model="entidad.rol">
+                                    <option value="">Seleccione un rol</option>
+                                    <option value="Administrador">Administrador</option>
+                                    <option value="PersonalRRHH">PersonalRRHH</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label"><i class="fas fa-toggle-on"></i> Estado</label>
+                                <select class="form-select" v-model="entidad.estado">
+                                    <option value="Activo">Activo</option>
+                                    <option value="Inactivo">Inactivo</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer modal-footer-custom">
+                            <button type="button" class="btn-action btn-cancelar" data-bs-dismiss="modal">
+                                <i class="fas fa-times"></i> Cancelar
+                            </button>
+                            <button type="button" class="btn-action btn-nuevo" v-if="!entidad.idUsuario" @click="guardar">
+                                <i class="fas fa-save"></i> Guardar
+                            </button>
+                            <button type="button" class="btn-action btn-editar" v-if="entidad.idUsuario" @click="actualizar">
+                                <i class="fas fa-sync"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Eliminar -->
+            <div class="modal fade" id="mdlEliminar" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                    <div class="modal-content modal-content-eliminar">
+                        <div class="modal-header modal-header-eliminar">
+                            <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Confirmar Eliminación</h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body text-center">
+                            <i class="fas fa-trash-alt fa-3x text-danger mb-3"></i>
+                            <p>¿Está seguro que desea eliminar este usuario?</p>
+                            <small class="text-muted">Esta acción no se puede deshacer</small>
+                        </div>
+                        <div class="modal-footer modal-footer-custom">
+                            <button type="button" class="btn-action btn-cancelar" data-bs-dismiss="modal">
+                                <i class="fas fa-times"></i> Cancelar
+                            </button>
+                            <button type="button" class="btn-action btn-eliminar" @click="confirmarEliminacion">
+                                <i class="fas fa-trash"></i> Eliminar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <script>
+        // Mostrar nombre y rol desde sesión
+        axios.defaults.withCredentials = true;
+
+        axios.get('/api/usuario-sesion', { withCredentials: true })
+
+            .then(response => {
+                if (response.data.activo) {
+                    document.getElementById('nombre-usuario').textContent = response.data.nombreUsuario;
+                    document.getElementById('rol-usuario').textContent = response.data.rol;
+
+                    const rolBadge = document.getElementById("rol-usuario");
+                    rolBadge.classList.remove("bg-danger", "bg-primary");
+
+                    // Mantener color base del CSS y aplicar variaciones suaves
+                    if (response.data.rol === "Administrador") {
+                        rolBadge.style.backgroundColor = "#a72828";
+                    } else {
+                        rolBadge.style.backgroundColor = "#2c7e58";
+                    }
+                } else {
+                    window.location.href = '/login.html';
+                }
+            })
+            .catch(() => {
+                window.location.href = '/login.html';
+            });
+
+        // Inicializar Vue
+        new Vue({
+            el: "#app",
+            data: {
+                entidades: [],
+                entidad: { idUsuario: 0, nombreUsuario: "", clave: "", rol: "", estado: "Activo" },
+                busqueda: ""
+            },
+            methods: {
+                listar() {
+                    axios.get('/api/usuario?nombre=' + this.busqueda)
+                        .then(response => this.entidades = response.data)
+                        .catch(error => console.error('Error al listar usuarios:', error));
+                },
+                buscar() { this.listar(); },
+                nuevo() {
+                    // ID debe ser null para que Hibernate lo trate como un nuevo registro
+                    this.entidad = { idUsuario: null, nombreUsuario: "", clave: "", rol: "", estado: "Activo" };
+                    new bootstrap.Modal(document.getElementById('mdlEntidad')).show();
+                },
+
+                editar(id) {
+                    axios.get('/api/usuario/' + id)
+                        .then(response => {
+                            this.entidad = response.data;
+                            this.entidad.clave = "";
+                            new bootstrap.Modal(document.getElementById('mdlEntidad')).show();
+                        })
+                        .catch(() => alert('Error al cargar el usuario'));
+                },
+                guardar() {
+                    if (!this.validarFormulario()) return;
+                    axios.post('/api/usuario', this.entidad)
+                        .then(() => {
+                            alert('Usuario creado exitosamente');
+                            this.listar();
+                            bootstrap.Modal.getInstance(document.getElementById('mdlEntidad')).hide();
+                        })
+                        .catch(error => {
+                            console.error('Error al guardar:', error);
+                            if (error.response?.status === 409) alert('El nombre de usuario ya existe');
+                            else alert('Error al guardar el usuario');
+                        });
+                },
+                actualizar() {
+                    if (!this.validarFormulario()) return;
+                    axios.put('/api/usuario/' + this.entidad.idUsuario, this.entidad)
+                        .then(() => {
+                            alert('Usuario actualizado exitosamente');
+                            this.listar();
+                            bootstrap.Modal.getInstance(document.getElementById('mdlEntidad')).hide();
+                        })
+                        .catch(error => {
+                            console.error('Error al actualizar:', error);
+                            if (error.response?.status === 409) alert('El nombre de usuario ya existe');
+                            else alert('Error al actualizar el usuario');
+                        });
+                },
+                eliminar(id) {
+                    this.entidad.idUsuario = id;
+                    new bootstrap.Modal(document.getElementById('mdlEliminar')).show();
+                },
+                confirmarEliminacion() {
+                    axios.delete('/api/usuario/' + this.entidad.idUsuario)
+                        .then(() => {
+                            alert('Usuario eliminado exitosamente');
+                            this.listar();
+                            bootstrap.Modal.getInstance(document.getElementById('mdlEliminar')).hide();
+                        })
+                        .catch(() => alert('Error al eliminar el usuario'));
+                },
+                validarFormulario() {
+                    if (!this.entidad.nombreUsuario || !this.entidad.rol || !this.entidad.estado) {
+                        alert('Por favor complete todos los campos obligatorios');
+                        return false;
+                    }
+                    if (!this.entidad.idUsuario && !this.entidad.clave) {
+                        alert('La contraseña es obligatoria para nuevos usuarios');
+                        return false;
+                    }
+                    return true;
+                },
+                formatearFecha(fecha) {
+                    if (!fecha) return '-';
+                    const date = new Date(fecha);
+                    return date.toLocaleDateString('es-PE') + ' ' + date.toLocaleTimeString('es-PE');
+                }
+            },
+            mounted() { this.listar(); }
+        });
+    </script>
+</body>
+</html>
